@@ -1,7 +1,9 @@
 use cosmic_text::{Buffer, BufferLine, LayoutRun};
-use iced::Point;
-use iced::advanced::mouse::{Click, click};
-use unicode_segmentation::UnicodeSegmentation as _;
+use iced::{
+    Point,
+    advanced::mouse::{Click, click},
+};
+use unicode_segmentation::UnicodeSegmentation;
 
 /// Like `buffer.hit(x, y)` but falls back to a y-based line lookup when `hit()` returns
 /// `None`. This handles blank lines, which have no glyphs and thus can't be hit directly.

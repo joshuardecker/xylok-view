@@ -297,7 +297,7 @@ impl App {
                         };
 
                         let file_handle = AsyncFileDialog::new()
-                            .add_filter("STIG", &["toml", "xml", "zip", "ckl", "cklb"])
+                            .add_filter("STIG Benchmark", &["toml", "xml", "zip", "ckl", "cklb"])
                             .set_directory(home_dir)
                             .set_title("Xylok View - Select File")
                             .pick_file()

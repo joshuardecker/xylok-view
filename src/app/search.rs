@@ -1,6 +1,7 @@
+use std::collections::HashMap;
+
 use disa_stig::{Benchmark, RuleID};
 use regex::Regex;
-use std::collections::HashMap;
 
 use crate::app::app::Pinned;
 

@@ -1,6 +1,6 @@
 [package]
 name = "xylok-view"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
 description = "A fast, cross-platform desktop viewer for DISA Security Technical Implementation Guides (STIGs)"
 license = "MIT"

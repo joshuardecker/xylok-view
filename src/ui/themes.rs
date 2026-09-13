@@ -1,8 +1,9 @@
+use std::sync::{Arc, LazyLock};
+
 use iced::{
     Theme, color,
     theme::{Custom, Palette},
 };
-use std::sync::{Arc, LazyLock};
 
 pub static THEME_DARK: LazyLock<Theme> = LazyLock::new(|| {
     Theme::Custom(Arc::new(Custom::new(
