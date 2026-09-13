@@ -1,31 +1,22 @@
-use std::cell::{Cell, RefCell};
-use std::mem;
-use std::sync::Arc;
-
-use iced::advanced::text::Paragraph as ParagraphTrait;
-use iced::advanced::{
-    Clipboard, Layout, Shell, Widget,
-    clipboard::Kind as ClipboardKind,
-    layout::{Limits, Node},
-    mouse::{Click, click},
-    renderer,
-    widget::tree::{self, Tree},
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashSet,
+    mem,
+    sync::Arc,
 };
-use iced::event::Event;
-use iced::font::{self, Font};
-use iced::keyboard;
-use iced::mouse::{self, Cursor, Interaction};
-use iced::theme::palette;
-use iced::widget::{span, text};
-use iced::{Color, Element, Length, Padding, Pixels, Theme, alignment, border, color, padding};
-use iced_graphics::core;
+
+use iced::{
+    Color, Element, Padding, Pixels, Theme,
+    advanced::text::Highlight,
+    border, color,
+    font::{self, Font},
+    padding,
+    theme::palette,
+    widget::{span, text},
+};
 use iced_graphics::text::Paragraph as ConcreteP;
-use regex::Regex;
 
-use crate::widgets::text_utils;
-
-pub use iced::advanced::text::Highlight;
-pub use pulldown_cmark::HeadingLevel;
+use crate::widgets::selectable_rich_text::SelectableRichText;
 
 /// A Markdown item.
 #[derive(Debug, Clone)]
@@ -55,6 +46,61 @@ pub struct Text<Message> {
     last_styled_spans: RefCell<Arc<[text::Span<'static, Message>]>>,
 }
 
+#[derive(Debug, Clone)]
+pub enum Span {
+    Standard {
+        text: String,
+        strikethrough: bool,
+        strong: bool,
+        emphasis: bool,
+        code: bool,
+    },
+}
+
+/// The item of a list.
+#[derive(Debug, Clone)]
+pub struct Bullet<Message> {
+    pub items: Vec<Item<Message>>,
+}
+
+/// Configuration controlling Markdown rendering in [`view`].
+#[derive(Debug, Clone, Copy)]
+pub struct Settings {
+    /// The base text size.
+    pub text_size: Pixels,
+    /// The text size of level 1 heading.
+    pub h1_size: Pixels,
+    /// The text size of level 2 heading.
+    pub h2_size: Pixels,
+    /// The text size of level 3 heading.
+    pub h3_size: Pixels,
+    /// The text size of level 4 heading.
+    pub h4_size: Pixels,
+    /// The text size of level 5 heading.
+    pub h5_size: Pixels,
+    /// The text size of level 6 heading.
+    pub h6_size: Pixels,
+    /// The styling of the Markdown.
+    pub style: Style,
+}
+
+/// The text styling of some Markdown rendering in [`view`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Style {
+    /// The [`Font`] to be applied to basic text.
+    pub font: Font,
+    /// The [`Highlight`] to be applied to the background of inline code.
+    pub inline_code_highlight: Highlight,
+    /// The [`Padding`] to be applied to the background of inline code.
+    pub inline_code_padding: Padding,
+    /// The [`Color`] to be applied to inline code.
+    pub inline_code_color: Color,
+    /// The [`Font`] to be applied to inline code.
+    pub inline_code_font: Font,
+    /// The [`Font`] to be applied to code blocks.
+    pub code_block_font: Font,
+}
+
 impl<Message> Text<Message> {
     fn new(spans: Vec<Span>) -> Self {
         Self {
@@ -81,17 +127,6 @@ impl<Message> Text<Message> {
 
         self.last_styled_spans.borrow().clone()
     }
-}
-
-#[derive(Debug, Clone)]
-enum Span {
-    Standard {
-        text: String,
-        strikethrough: bool,
-        strong: bool,
-        emphasis: bool,
-        code: bool,
-    },
 }
 
 impl Span {
@@ -132,12 +167,6 @@ impl Span {
             }
         }
     }
-}
-
-/// The item of a list.
-#[derive(Debug, Clone)]
-pub struct Bullet<Message> {
-    pub items: Vec<Item<Message>>,
 }
 
 impl<Message> Bullet<Message> {
@@ -379,27 +408,6 @@ where
     })
 }
 
-/// Configuration controlling Markdown rendering in [`view`].
-#[derive(Debug, Clone, Copy)]
-pub struct Settings {
-    /// The base text size.
-    pub text_size: Pixels,
-    /// The text size of level 1 heading.
-    pub h1_size: Pixels,
-    /// The text size of level 2 heading.
-    pub h2_size: Pixels,
-    /// The text size of level 3 heading.
-    pub h3_size: Pixels,
-    /// The text size of level 4 heading.
-    pub h4_size: Pixels,
-    /// The text size of level 5 heading.
-    pub h5_size: Pixels,
-    /// The text size of level 6 heading.
-    pub h6_size: Pixels,
-    /// The styling of the Markdown.
-    pub style: Style,
-}
-
 impl Settings {
     /// Creates new [`Settings`] with default text size and the given [`Style`].
     pub fn with_style(style: impl Into<Style>) -> Self {
@@ -439,23 +447,6 @@ impl From<Theme> for Settings {
     }
 }
 
-/// The text styling of some Markdown rendering in [`view`].
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Style {
-    /// The [`Font`] to be applied to basic text.
-    pub font: Font,
-    /// The [`Highlight`] to be applied to the background of inline code.
-    pub inline_code_highlight: Highlight,
-    /// The [`Padding`] to be applied to the background of inline code.
-    pub inline_code_padding: Padding,
-    /// The [`Color`] to be applied to inline code.
-    pub inline_code_color: Color,
-    /// The [`Font`] to be applied to inline code.
-    pub inline_code_font: Font,
-    /// The [`Font`] to be applied to code blocks.
-    pub code_block_font: Font,
-}
-
 impl Style {
     /// Creates a new [`Style`] from the given [`palette::Palette`].
     pub fn from_palette(_palette: palette::Palette) -> Self {
@@ -492,378 +483,6 @@ impl From<Theme> for Style {
 }
 
 // ─────────────────────────────── Selectable Markdown ───────────────────────────────
-
-fn fill_run_quad<R>(
-    renderer: &mut R,
-    bounds: iced::Rectangle,
-    run: &cosmic_text::LayoutRun<'_>,
-    from: usize,
-    to: usize,
-    color: Color,
-) where
-    R: iced::advanced::text::Renderer<Paragraph = ConcreteP, Font = iced::Font>,
-{
-    let (x_pos, width) = text_utils::highlight_run(run, from, to);
-
-    if width > 0.0 {
-        renderer.fill_quad(
-            renderer::Quad {
-                bounds: iced::Rectangle {
-                    x: bounds.x + x_pos,
-                    y: bounds.y + run.line_top,
-                    width,
-                    height: run.line_height,
-                },
-                ..renderer::Quad::default()
-            },
-            color,
-        );
-    }
-}
-
-struct SelectableRichTextState<Message> {
-    paragraph: ConcreteP,
-    prev_spans: Vec<text::Span<'static, Message>>,
-    selection: Option<((usize, usize), (usize, usize))>,
-    last_click: Option<Click>,
-    is_dragging: bool,
-}
-
-/// A markdown text element that supports mouse selection and pattern highlighting.
-pub struct SelectableRichText<Message> {
-    spans: Arc<[text::Span<'static, Message>]>,
-    size: Pixels,
-    font: Font,
-    highlight_patterns: Vec<(String, Arc<dyn Fn(&Theme) -> Color>)>,
-    computed_highlights: Vec<(usize, usize, usize, usize)>,
-    rule_lines: Vec<usize>,
-    heading_lines: Vec<usize>,
-}
-
-impl<Message> SelectableRichText<Message> {
-    fn new(spans: Arc<[text::Span<'static, Message>]>, size: Pixels, font: Font) -> Self {
-        Self {
-            spans,
-            size,
-            font,
-            highlight_patterns: Vec::new(),
-            computed_highlights: Vec::new(),
-            rule_lines: Vec::new(),
-            heading_lines: Vec::new(),
-        }
-    }
-
-    fn with_rule_lines(mut self, rule_lines: Vec<usize>) -> Self {
-        self.rule_lines = rule_lines;
-        self
-    }
-
-    fn with_heading_lines(mut self, heading_lines: Vec<usize>) -> Self {
-        self.heading_lines = heading_lines;
-        self
-    }
-
-    fn highlight_str_arc(mut self, pattern: String, color: Arc<dyn Fn(&Theme) -> Color>) -> Self {
-        if pattern.is_empty() {
-            return self;
-        }
-
-        let Ok(re) = Regex::new(&format!("(?i){}", pattern)) else {
-            return self;
-        };
-
-        let content: String = self.spans.iter().map(|span| span.text.as_ref()).collect();
-
-        let pattern_idx = self.highlight_patterns.len();
-
-        for (line_idx, line) in content.split('\n').enumerate() {
-            if self.heading_lines.contains(&line_idx) {
-                continue;
-            }
-
-            for mat in re.find_iter(line) {
-                self.computed_highlights
-                    .push((line_idx, mat.start(), mat.end(), pattern_idx));
-            }
-        }
-
-        self.highlight_patterns.push((pattern, color));
-        self
-    }
-}
-
-impl<Message, R> Widget<Message, Theme, R> for SelectableRichText<Message>
-where
-    R: iced::advanced::text::Renderer<Paragraph = ConcreteP, Font = iced::Font>,
-    Message: 'static + Clone,
-{
-    fn tag(&self) -> tree::Tag {
-        tree::Tag::of::<SelectableRichTextState<Message>>()
-    }
-
-    fn state(&self) -> tree::State {
-        tree::State::new(SelectableRichTextState::<Message> {
-            paragraph: ConcreteP::default(),
-            prev_spans: Vec::new(),
-            selection: None,
-            last_click: None,
-            is_dragging: false,
-        })
-    }
-
-    fn size(&self) -> iced::Size<Length> {
-        iced::Size {
-            width: Length::Fill,
-            height: Length::Shrink,
-        }
-    }
-
-    fn layout(&mut self, tree: &mut Tree, _renderer: &R, limits: &Limits) -> Node {
-        let state = tree
-            .state
-            .downcast_mut::<SelectableRichTextState<Message>>();
-        let bounds = limits.max();
-
-        let mk_text = || core::Text {
-            content: self.spans.as_ref(),
-            bounds,
-            size: self.size,
-            line_height: text::LineHeight::default(),
-            font: self.font,
-            align_x: core::text::Alignment::Default,
-            align_y: alignment::Vertical::Top,
-            shaping: text::Shaping::Advanced,
-            wrapping: text::Wrapping::default(),
-        };
-
-        if state.prev_spans.as_slice() != self.spans.as_ref() {
-            state.paragraph = ConcreteP::with_spans(mk_text());
-            state.prev_spans = self.spans.iter().cloned().collect();
-            state.selection = None;
-        } else {
-            match state.paragraph.compare(core::Text {
-                content: (),
-                bounds,
-                size: self.size,
-                line_height: text::LineHeight::default(),
-                font: self.font,
-                align_x: core::text::Alignment::Default,
-                align_y: alignment::Vertical::Top,
-                shaping: text::Shaping::Advanced,
-                wrapping: text::Wrapping::default(),
-            }) {
-                core::text::Difference::None => {}
-                core::text::Difference::Bounds => {
-                    state.paragraph.resize(bounds);
-                }
-                core::text::Difference::Shape => {
-                    state.paragraph = ConcreteP::with_spans(mk_text());
-                }
-            }
-        }
-
-        let min_bounds = state.paragraph.min_bounds();
-        Node::new(limits.resolve(Length::Fill, Length::Shrink, min_bounds))
-    }
-
-    fn draw(
-        &self,
-        tree: &Tree,
-        renderer: &mut R,
-        theme: &Theme,
-        style: &renderer::Style,
-        layout: Layout<'_>,
-        _cursor: Cursor,
-        viewport: &iced::Rectangle,
-    ) {
-        let state = tree
-            .state
-            .downcast_ref::<SelectableRichTextState<Message>>();
-        let bounds = layout.bounds();
-        let buffer = state.paragraph.buffer();
-
-        // Draw pattern highlights and selection using layout_runs() so each visual line
-        // gets its actual pixel y position and height, which vary when spans have
-        // different font sizes (e.g. headings vs body text).
-        for run in buffer.layout_runs() {
-            let run_top = bounds.y + run.line_top;
-
-            let run_bottom = run_top + run.line_height;
-
-            if run_bottom < viewport.y || run_top > viewport.y + viewport.height {
-                continue;
-            }
-
-            // Pattern highlights
-            for &(line_idx, from, to, pattern_idx) in &self.computed_highlights {
-                if run.line_i == line_idx {
-                    let color = self.highlight_patterns[pattern_idx].1(theme);
-
-                    fill_run_quad(renderer, bounds, &run, from, to, color);
-                }
-            }
-
-            // Selection highlight
-            if let Some(((anchor_line, anchor_idx), (focus_line, focus_idx))) = state.selection {
-                let ((start_line, start_idx), (end_line, end_idx)) =
-                    text_utils::normalize_selection(anchor_line, anchor_idx, focus_line, focus_idx);
-
-                if (start_line, start_idx) < (end_line, end_idx)
-                    && run.line_i >= start_line
-                    && run.line_i <= end_line
-                {
-                    let from = if run.line_i == start_line {
-                        start_idx
-                    } else {
-                        0
-                    };
-
-                    let to = if run.line_i == end_line {
-                        end_idx
-                    } else {
-                        buffer.lines[run.line_i].text().len()
-                    };
-
-                    let color = theme.extended_palette().primary.weak.color;
-
-                    fill_run_quad(renderer, bounds, &run, from, to, color);
-                }
-            }
-
-            // Heading rules — drawn as a full-width 1px quad centered in the empty rule line
-            if self.rule_lines.contains(&run.line_i) {
-                let rule_color = theme.extended_palette().background.strong.color;
-                let mid_y = bounds.y + run.line_top + run.line_height / 2.0;
-                renderer.fill_quad(
-                    iced::advanced::renderer::Quad {
-                        bounds: iced::Rectangle {
-                            x: bounds.x,
-                            y: mid_y,
-                            width: bounds.width,
-                            height: 2.0,
-                        },
-                        ..iced::advanced::renderer::Quad::default()
-                    },
-                    rule_color,
-                );
-            }
-        }
-
-        let anchor = bounds.anchor(
-            state.paragraph.min_bounds(),
-            state.paragraph.align_x(),
-            state.paragraph.align_y(),
-        );
-        renderer.fill_paragraph(&state.paragraph, anchor, style.text_color, *viewport);
-    }
-
-    fn update(
-        &mut self,
-        tree: &mut Tree,
-        event: &Event,
-        layout: Layout<'_>,
-        cursor: Cursor,
-        _renderer: &R,
-        clipboard: &mut dyn Clipboard,
-        shell: &mut Shell<'_, Message>,
-        _viewport: &iced::Rectangle,
-    ) {
-        let state = tree
-            .state
-            .downcast_mut::<SelectableRichTextState<Message>>();
-
-        match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
-                if let Some(mouse_pos) = cursor.position_in(layout.bounds()) {
-                    let click = Click::new(mouse_pos, mouse::Button::Left, state.last_click);
-
-                    if let Some(sel) =
-                        text_utils::selection_from_click(state.paragraph.buffer(), click, mouse_pos)
-                    {
-                        state.selection = Some(sel);
-
-                        if click.kind() == click::Kind::Single {
-                            state.is_dragging = true;
-                        }
-                    } else {
-                        state.selection = None;
-                    }
-
-                    state.last_click = Some(click);
-                } else {
-                    state.selection = None;
-                }
-
-                shell.request_redraw();
-            }
-
-            Event::Mouse(mouse::Event::CursorMoved { .. }) => {
-                if state.is_dragging
-                    && state.last_click.map(|click| click.kind()) == Some(click::Kind::Single)
-                    && let Some(mouse_pos) = cursor.position_in(layout.bounds())
-                    && let Some(((anchor_line, anchor_idx), _)) = state.selection
-                    && let Some(new_sel) = text_utils::selection_from_drag(
-                        state.paragraph.buffer(),
-                        (anchor_line, anchor_idx),
-                        mouse_pos,
-                    )
-                {
-                    state.selection = Some(new_sel);
-                    shell.request_redraw();
-                }
-            }
-
-            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                state.is_dragging = false;
-            }
-
-            Event::Keyboard(keyboard::Event::KeyPressed {
-                key: keyboard::Key::Character(character),
-                modifiers,
-                ..
-            }) if character.as_str() == "c" && modifiers.command() => {
-                if let Some(((anchor_line, anchor_idx), (focus_line, focus_idx))) = state.selection
-                    && let Some(text) = text_utils::extract_selection_text(
-                        state.paragraph.buffer(),
-                        anchor_line,
-                        anchor_idx,
-                        focus_line,
-                        focus_idx,
-                    )
-                {
-                    clipboard.write(ClipboardKind::Standard, text);
-                }
-            }
-
-            _ => {}
-        }
-    }
-
-    fn mouse_interaction(
-        &self,
-        _tree: &Tree,
-        layout: Layout<'_>,
-        cursor: Cursor,
-        _viewport: &iced::Rectangle,
-        _renderer: &R,
-    ) -> Interaction {
-        if cursor.is_over(layout.bounds()) {
-            Interaction::Text
-        } else {
-            Interaction::default()
-        }
-    }
-}
-
-impl<'a, Message, R> From<SelectableRichText<Message>> for Element<'a, Message, Theme, R>
-where
-    R: iced::advanced::text::Renderer<Paragraph = ConcreteP, Font = iced::Font> + 'a,
-    Message: 'static + Clone,
-{
-    fn from(widget: SelectableRichText<Message>) -> Self {
-        Element::new(widget)
-    }
-}
 
 /// A markdown view builder that supports text selection and pattern highlighting.
 ///
@@ -929,12 +548,12 @@ fn collect_item_spans<Message>(
     match item {
         Item::Heading(level, heading_text) => {
             let size = match level {
-                HeadingLevel::H1 => settings.h1_size,
-                HeadingLevel::H2 => settings.h2_size,
-                HeadingLevel::H3 => settings.h3_size,
-                HeadingLevel::H4 => settings.h4_size,
-                HeadingLevel::H5 => settings.h5_size,
-                HeadingLevel::H6 => settings.h6_size,
+                pulldown_cmark::HeadingLevel::H1 => settings.h1_size,
+                pulldown_cmark::HeadingLevel::H2 => settings.h2_size,
+                pulldown_cmark::HeadingLevel::H3 => settings.h3_size,
+                pulldown_cmark::HeadingLevel::H4 => settings.h4_size,
+                pulldown_cmark::HeadingLevel::H5 => settings.h5_size,
+                pulldown_cmark::HeadingLevel::H6 => settings.h6_size,
             };
 
             for text_span in heading_text.spans(settings.style).iter() {
@@ -986,9 +605,8 @@ where
 
         let mut all_spans: Vec<text::Span<'static, Message>> = Vec::new();
 
-        let mut rule_lines: Vec<usize> = Vec::new();
-
-        let mut heading_lines: Vec<usize> = Vec::new();
+        let mut rule_lines = HashSet::new();
+        let mut heading_lines = HashSet::new();
 
         let mut prev_was_heading = false;
 
@@ -1008,7 +626,7 @@ where
                     })
                     .sum();
 
-                heading_lines.push(heading_line);
+                heading_lines.insert(heading_line);
             }
 
             collect_item_spans(item, settings, &mut all_spans);
@@ -1028,7 +646,7 @@ where
                     })
                     .sum();
 
-                rule_lines.push(rule_line);
+                rule_lines.insert(rule_line);
 
                 all_spans.push(span("\n"));
             }
@@ -1036,13 +654,12 @@ where
 
         let spans_arc: Arc<[text::Span<'static, Message>]> = all_spans.into();
 
-        let mut rich_text =
-            SelectableRichText::new(spans_arc, settings.text_size, settings.style.font)
-                .with_rule_lines(rule_lines)
-                .with_heading_lines(heading_lines);
+        let mut rich_text = SelectableRichText::new(spans_arc)
+            .with_rule_lines(rule_lines)
+            .with_heading_lines(heading_lines);
 
-        for (pattern, color_fn) in markdown.highlights {
-            rich_text = rich_text.highlight_str_arc(pattern, color_fn);
+        for (pattern, _color_fn) in &markdown.highlights {
+            rich_text = rich_text.highlight_str(pattern);
         }
 
         Element::from(rich_text)
