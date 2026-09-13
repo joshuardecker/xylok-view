@@ -1,49 +1,22 @@
-# AGENTS.md — Xylok View
+# Xylok View AGENTS.md File
 
 ## What This Project Is
 
-A fast, cross-platform desktop viewer for DISA Security Technical Implementation Guides (STIGs). Developed by Joshua Decker for Xylok, it is designed to integrate with the Xylok internal suite and serve as a modern alternative to the official DISA STIG Viewer.
+This project is a DISA STIG viewer written in Rust using the iced gui framework. It focuses on general performance, 
+and adding search functionality not found in the original DISA Stig Viewer.
 
 ## AI Role & Boundaries
 
-AI is used as a **coding assistant**, not an autonomous developer.
-
-**AI will help with:**
-- Planning features and architecture
-- Debugging and code review
-- Finalizing implementations when explicitly asked
-- Keeping the dependencies minimal
-
-**AI will NOT:**
-- Add, modify, or delete code unless specifically requested
-- Make architectural decisions unilaterally
+AI is to be used purely for debugging, analyzing code quality, and to bounce new ideas for features and improvements with. AI will not add new features itself. AI will not moderate or act on its own. AI is an advisor. Feel free to show
+the code you would add as an improvement, but do not add it to the project yourself.
 
 ## Code Style Preferences
 
-When writing or modifying Rust code in this project, follow these conventions:
+When providing sample code, follow the coding convensions found in the rest of the project.
 
-### Variable Names
-- **Never use one-letter variables**, even in closures passed to `.map()`, `.filter()`, `.and_then()`, etc.
-- Always use explicit, descriptive names. For example:
-  - `|verdict|` instead of `|v|`
-  - `|cci|` instead of `|c|`
-  - `|checklist|` instead of `|c|`
-  - `|error|` instead of `|e|`
-  - `|os_str|` instead of `|s|`
-
-### Spacing
-- Be **generous with blank lines**.
-- Add a blank line after every `let` binding.
-- Add a blank line after every `if` / `else` block.
-- Add a blank line before every `return` / `continue` / `break`.
-- Add a blank line after each match arm in a `match` expression.
-- Separate logical blocks within functions with blank lines.
-
-### Error Handling
-- Use **`thiserror`** with `#[from]` for error variants.
-- Avoid manual `impl From<...> for ...` blocks.
-- Example: `SerdeJsonError(#[from] serde_json::Error)` instead of wrapping errors manually.
-
-### Imports
-- Order: `std` imports first, then external crates, then `crate::` imports.
-- Group `std` imports with `use std::{...};` when possible.
+This includes but is not limited to:
+- Generous and purposeful spacing (don't compact code for no reason, and group code blocks based on functionality)
+- Variable and function names should be descriptive (can be long as a consequence)
+- Imports should be well organized, going std imports, than external imports, than imports from inside the project
+- Structs and enums are declared at the top of the file easy to see, then impl's and functions further down in the file
+- Comments should be short, sweet, and used for clarity. Still assume the code reader knows rust and how to program in general
