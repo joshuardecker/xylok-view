@@ -4,10 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-anyhow = "1.0.105"
 quick-xml = { version = "0.40.1", features = ["serialize"] }
 serde = { version = "1.0.228", features = ["derive"] }
-thiserror = "2.0.18"
 
 [dev-dependencies]
 quick-xml = { version = "0.40.1", features = ["serialize"] }
