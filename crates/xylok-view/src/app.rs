@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use iced::{
-    Element, Subscription, Task, Theme,
+    Element, Size, Subscription, Task, Theme,
     theme::Custom,
     widget::operation,
     window::{self, icon},
@@ -117,6 +117,7 @@ impl App {
 
             Message::OpenSettings => {
                 let (_, open) = window::open(window::Settings {
+                    size: Size::new(750.0, 450.0),
                     maximized: false,
                     decorations: false,
                     icon: Some(
