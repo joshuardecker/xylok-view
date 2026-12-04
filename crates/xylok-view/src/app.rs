@@ -3,7 +3,7 @@ use std::{collections::HashMap, sync::Arc};
 use iced::{
     Element, Size, Subscription, Task, Theme,
     theme::Custom,
-    widget::operation,
+    widget::{operation, stack},
     window::{self, icon},
 };
 
@@ -149,7 +149,10 @@ impl App {
     pub fn view(&self, window_id: window::Id) -> Element<'_, Message> {
         let window = self.windows.get(&window_id).cloned().unwrap_or_default();
 
-        gui::window_decorations::window_decorations(window_id, window)
+        let window_decorations = gui::window_decorations::window_decorations(window_id, window);
+        let content = gui::home_screen::home_screen(&self);
+
+        stack!(window_decorations, content).into()
     }
 
     pub fn subscription(&self) -> Subscription<Message> {

@@ -7,7 +7,7 @@ use crate::gui::{BIG_GAP, RADIUS, SMALL_GAP, VERY_BIG_GAP};
 use crate::window::{WindowData, WindowType};
 
 pub fn window_decorations(window_id: window::Id, window: WindowData) -> Element<'static, Message> {
-    let drag_regions: Element<'static, Message> = container(column![
+    let drag_regions: Element<'_, Message> = container(column![
         row![
             mouse_area(space().width(VERY_BIG_GAP).height(BIG_GAP))
                 .interaction(Interaction::ResizingDiagonallyDown)
@@ -96,7 +96,7 @@ pub fn window_decorations(window_id: window::Id, window: WindowData) -> Element<
     .into();
 
     // Only add the menu buttons on the main window.
-    let menu_buttons: Element<'static, Message> = if window.window_type == WindowType::Main {
+    let menu_buttons: Element<'_, Message> = if window.window_type == WindowType::Main {
         row![
             button(text("File")).padding(SMALL_GAP).style(
                 |theme: &Theme, status: button::Status| {
@@ -164,6 +164,15 @@ pub fn window_decorations(window_id: window::Id, window: WindowData) -> Element<
         space().into()
     };
 
+    let title: Element<'_, Message> = container(row![
+        space::horizontal(),
+        text(window.title),
+        space::horizontal(),
+    ])
+    .width(Fill)
+    .padding(VERY_BIG_GAP)
+    .into();
+
     let resize_svg = if window.is_maximized {
         svg(svg::Handle::from_memory(include_bytes!(
             "../../assets/gui/compress.svg"
@@ -202,10 +211,8 @@ pub fn window_decorations(window_id: window::Id, window: WindowData) -> Element<
         })
     };
 
-    let decorations: Element<'static, Message> = container(row![
+    let decorations: Element<'_, Message> = container(row![
         menu_buttons,
-        space::horizontal(),
-        text(window.title),
         space::horizontal(),
         opaque(
             button(
@@ -324,5 +331,5 @@ pub fn window_decorations(window_id: window::Id, window: WindowData) -> Element<
     })
     .into();
 
-    stack!(drag_regions, move_region, decorations).into()
+    stack!(drag_regions, move_region, title, decorations).into()
 }
