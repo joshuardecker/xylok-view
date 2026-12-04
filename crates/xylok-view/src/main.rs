@@ -1,6 +1,7 @@
 use iced::Font;
 
 mod app;
+mod benchmark;
 mod gui;
 mod palette;
 mod window;
