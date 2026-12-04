@@ -1,8 +1,14 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowType {
+    Main,
+    Settings,
+}
+
 #[derive(Debug, Clone)]
 pub struct WindowData {
     pub title: String,
     pub is_maximized: bool,
-    pub main: bool,
+    pub window_type: WindowType,
 }
 
 impl Default for WindowData {
@@ -10,7 +16,7 @@ impl Default for WindowData {
         WindowData {
             title: "Xylok View".into(),
             is_maximized: false,
-            main: false,
+            window_type: WindowType::Main,
         }
     }
 }
