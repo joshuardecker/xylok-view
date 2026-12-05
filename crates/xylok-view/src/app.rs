@@ -1,4 +1,4 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, rc::Rc, sync::Arc};
 
 use iced::{
     Element, Size, Subscription, Task, Theme,
@@ -11,6 +11,7 @@ use iced::{
 use iced::window::settings::PlatformSpecific;
 
 use crate::{
+    benchmark::Benchmark,
     gui,
     palette::DARK_PALETTE,
     window::{WindowData, WindowType},
@@ -31,11 +32,22 @@ pub enum Message {
     WindowCheckMaximized(window::Id, bool),
 
     OpenSettings,
+
+    AddBenchmark(Benchmark),
+    OpenBenchmark {
+        index: usize,
+    },
+    CloseBenchmark {
+        index: usize,
+    },
 }
 
 #[derive(Debug, Clone)]
 pub struct App {
-    windows: HashMap<window::Id, WindowData>,
+    pub windows: HashMap<window::Id, WindowData>,
+
+    pub benchmarks: Vec<Rc<Benchmark>>,
+    pub current_benchmark: Option<Rc<Benchmark>>,
 }
 
 impl App {
@@ -60,6 +72,8 @@ impl App {
         (
             App {
                 windows: HashMap::new(),
+                benchmarks: Vec::new(),
+                current_benchmark: None,
             },
             open.map(|id| Message::WindowOpened {
                 id,
@@ -142,6 +156,55 @@ impl App {
                         ..Default::default()
                     },
                 })
+            }
+
+            Message::AddBenchmark(benchmark) => {
+                self.benchmarks.push(Rc::new(benchmark));
+
+                Task::done(Message::OpenBenchmark {
+                    index: self.benchmarks.len() - 1,
+                })
+            }
+            Message::OpenBenchmark { index } => {
+                let Some(benchmark) = self.benchmarks.get(index) else {
+                    return Task::none();
+                };
+
+                self.current_benchmark = Some(benchmark.to_owned());
+                Task::none()
+            }
+            Message::CloseBenchmark { index } => {
+                if index >= self.benchmarks.len() {
+                    return Task::none();
+                }
+
+                let removed_benchmark = self.benchmarks.remove(index);
+
+                // If there is no current benchmark, we are done here.
+                let Some(benchmark) = &self.current_benchmark else {
+                    return Task::none();
+                };
+
+                // If the currently selected benchmark is not the one just removed,
+                // we are done here.
+                if removed_benchmark.title != benchmark.title {
+                    return Task::none();
+                }
+
+                // At this point, it is known we need to remove the current benchmark.
+
+                if self.benchmarks.is_empty() {
+                    self.current_benchmark = None;
+
+                    return Task::none();
+                }
+
+                if index >= self.benchmarks.len() {
+                    let index = index - 1;
+                    self.current_benchmark = Some(self.benchmarks[index].clone());
+                }
+
+                Task::none()
             }
         }
     }
