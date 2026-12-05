@@ -1,7 +1,13 @@
 [package]
 name = "disa-stig"
-version = "0.1.0"
-edition = "2024"
+description = "Supporting library for Xylok View"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 quick-xml = { version = "0.40.1", features = ["serialize"] }

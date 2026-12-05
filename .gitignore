@@ -3,3 +3,11 @@
 xylok-view.flatpak
 /flatpak-repo
 /flatpak-build
+/wix
+/build.rs
+/flatpak_builder.yml
+/test_assets
+/src
+/disa-stig
+/scripts
+/assets

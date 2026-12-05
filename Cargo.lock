@@ -973,7 +973,7 @@ dependencies = [
 
 [[package]]
 name = "disa-stig"
-version = "0.1.0"
+version = "0.9.0"
 dependencies = [
  "quick-xml 0.40.1",
  "serde",
@@ -5234,7 +5234,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xylok-view"
-version = "0.1.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "dirs",

@@ -4,3 +4,12 @@ members = [
     "crates/disa-stig",
     "crates/xylok-view",
 ]
+
+[workspace.package]
+version = "0.9.0"
+authors = ["Joshua Decker"]
+edition = "2024"
+rust-version = "1.98"
+license = "GPL-2.0-or-later"
+keywords = ["DISA", "STIG", "viewer", "gui"]
+categories = ["viewer", "gui"]
