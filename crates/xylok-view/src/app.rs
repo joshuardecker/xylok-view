@@ -1,7 +1,12 @@
-use std::{collections::HashMap, rc::Rc, sync::Arc};
+use std::{
+    collections::HashMap,
+    rc::Rc,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use iced::{
-    Element, Size, Subscription, Task, Theme,
+    Animation, Element, Size, Subscription, Task, Theme,
     theme::Custom,
     widget::{operation, stack},
     window::{self, icon},
@@ -31,7 +36,11 @@ pub enum Message {
     WindowResizedByOutsider(window::Id),
     WindowCheckMaximized(window::Id, bool),
 
+    NewAnimationFrame,
+
     OpenSettings,
+
+    ToggleLeftSidebar,
 
     AddBenchmark(Benchmark),
     OpenBenchmark {
@@ -48,6 +57,10 @@ pub struct App {
 
     pub benchmarks: Vec<Rc<Benchmark>>,
     pub current_benchmark: Option<Rc<Benchmark>>,
+
+    pub show_left_sidebar: bool,
+
+    pub animations: HashMap<String, Animation<f32>>,
 }
 
 impl App {
@@ -74,6 +87,8 @@ impl App {
                 windows: HashMap::new(),
                 benchmarks: Vec::new(),
                 current_benchmark: None,
+                show_left_sidebar: false,
+                animations: HashMap::new(),
             },
             open.map(|id| Message::WindowOpened {
                 id,
@@ -158,6 +173,33 @@ impl App {
                 })
             }
 
+            Message::NewAnimationFrame => Task::none(),
+
+            Message::ToggleLeftSidebar => {
+                // Dont let the user toggle the sidebar if its animation is currently playing.
+                if let Some(animation) = self.animations.get("ToggleLeftSidebar") {
+                    if animation.is_animating(Instant::now()) {
+                        return Task::none();
+                    }
+                }
+
+                if self.show_left_sidebar {
+                    let animation = Animation::new(1.0).quick().go(0.0, Instant::now());
+
+                    self.animations
+                        .insert("ToggleLeftSidebar".into(), animation);
+                } else {
+                    let animation = Animation::new(0.0).quick().go(1.0, Instant::now());
+
+                    self.animations
+                        .insert("ToggleLeftSidebar".into(), animation);
+                }
+
+                self.show_left_sidebar = !self.show_left_sidebar;
+
+                Task::none()
+            }
+
             Message::AddBenchmark(benchmark) => {
                 self.benchmarks.push(Rc::new(benchmark));
 
@@ -210,16 +252,25 @@ impl App {
     }
 
     pub fn view(&self, window_id: window::Id) -> Element<'_, Message> {
-        let window = self.windows.get(&window_id).cloned().unwrap_or_default();
-
-        let window_decorations = gui::window_decorations::window_decorations(window_id, window);
+        let window_decorations = gui::window_decorations::window_decorations(&self, window_id);
         let content = gui::home_screen::home_screen(&self);
 
         stack!(window_decorations, content).into()
     }
 
     pub fn subscription(&self) -> Subscription<Message> {
-        window::resize_events().map(|(id, _size)| Message::WindowResizedByOutsider(id))
+        let mut subscriptions =
+            vec![window::resize_events().map(|(id, _size)| Message::WindowResizedByOutsider(id))];
+
+        if self
+            .animations
+            .values()
+            .any(|animation| animation.is_animating(Instant::now()))
+        {
+            subscriptions.push(window::frames().map(|_| Message::NewAnimationFrame));
+        }
+
+        Subscription::batch(subscriptions)
     }
 
     pub fn title(&self, window_id: window::Id) -> String {
