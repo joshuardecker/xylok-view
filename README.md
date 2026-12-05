@@ -2,32 +2,28 @@
 
 # Xylok View
 
-A fast, cross-platform desktop viewer for DISA Security Technical Implementation Guides (STIGs). Developed by Joshua Decker for Xylok, it is designed to integrate with the Xylok internal suite and serve as a modern alternative to the official DISA STIG Viewer.
+Xylok View is a native desktop app that supports Windows, macOS, and Linux. It aims to be a minor upgrade over the official DISA STIG viewer, adding some nice features, better OS compatibility, better performance, and more intuitive sorting options for finding a specific STIG or group of them.
 
-The project is currently in beta, but has reached a stable, usable state for daily workflows.
-
-## Supported Formats
-
-Xylok View can load and display benchmarks from multiple sources:
-
-- **XCCDF v1.1** — The standard DISA STIG XML format.
-- **CKL** — DISA checklist XML files.
-- **CKLB** — The JSON-based successor to CKL.
-- **Xylok packed TOML** — An internal Xylok format.
-
-## Technical Highlights
-
-- **Cross-platform native UI** built with [Iced](https://iced.rs/), a Rust GUI framework that renders on Linux (Wayland/X11), macOS, and Windows from a single codebase.
-- **Multi-format parsing pipeline** that auto-detects and loads XCCDF, CKL, CKLB, and custom Xylok TOML benchmarks without manual intervention.
-- **Benchmark Cache and Compression** that uses zstd compression, greatly shrinking large benchmark disk footprints.
-- **Deployed to Every Platform** using standard formats for installation.
+This is primarily developed for [Xylok](https://xylok.io/) employees and customers, but can still be used by anyone looking for the benefits this software provides over the official DISA STIG viewer.
 
 ## Build & Run
 
-Prerequisites: [Rust](https://rustup.rs/) toolchain (latest stable)
+Building from source should be pretty easy, just make sure to have the latest version of [Rust](https://rustup.rs/) installed on the build system. To run the program, go into the root of this repo and run:
 
 ```bash
 cargo run --release
+```
+
+To build and install the software, go to the root of the repo and run:
+
+```bash
+cargo install --path crates/xylok-view
+```
+
+Then run the xylok-view command anywhere to open the program:
+
+```bash
+xylok-view
 ```
 
 ## Contributing
