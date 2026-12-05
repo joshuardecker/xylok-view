@@ -323,7 +323,7 @@ pub fn window_decorations(window_id: window::Id, window: WindowData) -> Element<
             // to differentiate multiple windows on top of each other.
             border: Border {
                 color: Color::BLACK,
-                width: SMALL_GAP,
+                width: 1.0,
                 ..Default::default()
             },
             ..Default::default()
