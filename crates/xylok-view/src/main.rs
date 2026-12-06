@@ -1,3 +1,4 @@
+use env_logger::Env;
 use iced::Font;
 
 mod app;
@@ -7,6 +8,9 @@ mod palette;
 mod window;
 
 fn main() -> iced::Result {
+    // Make sure log::info actually logs.
+    env_logger::Builder::from_env(Env::default().default_filter_or("info")).init();
+
     use app::App;
 
     iced::daemon(App::new, App::update, App::view)

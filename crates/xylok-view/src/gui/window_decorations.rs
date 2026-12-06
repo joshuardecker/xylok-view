@@ -160,8 +160,9 @@ pub fn window_decorations(app: &App, window_id: window::Id) -> Element<'static, 
                 .on_press(Message::ToggleLeftSidebar),
             space().width(VERY_BIG_GAP),
             space().width(VERY_BIG_GAP),
-            button(text("File")).padding(SMALL_GAP).style(
-                |theme: &Theme, status: button::Status| {
+            button(text("File"))
+                .padding(SMALL_GAP)
+                .style(|theme: &Theme, status: button::Status| {
                     let palette = theme.extended_palette();
 
                     match status {
@@ -177,8 +178,8 @@ pub fn window_decorations(app: &App, window_id: window::Id) -> Element<'static, 
                             ..Default::default()
                         },
                     }
-                }
-            ),
+                })
+                .on_press(Message::TriggerBenchmarkFilePick), // TODO: this gets dropped with proper file menu.
             space().width(VERY_BIG_GAP),
             button(text("View")).padding(SMALL_GAP).style(
                 |theme: &Theme, status: button::Status| {

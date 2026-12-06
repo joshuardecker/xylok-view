@@ -1,15 +1,14 @@
-use std::collections::HashSet;
+use std::collections::BTreeMap;
 
 use wincode::{SchemaRead, SchemaWrite};
 
 #[derive(Debug, Clone, PartialEq, Eq, SchemaRead, SchemaWrite)]
 pub struct Benchmark {
-    /// Unique identifier for this benchmark (e.g. the STIG ID).
+    /// Unique identifier for this benchmark.
     pub id: String,
     /// Human-readable title of the benchmark.
     pub title: String,
-    /// Map of rule IDs to their parsed rule definitions.
-    pub rules: HashSet<Rule>,
+    pub rules: BTreeMap<String, Rule>,
 }
 
 impl Benchmark {
@@ -30,7 +29,10 @@ impl Benchmark {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, SchemaRead, SchemaWrite, Hash)]
+/// Across the various formats that can load rules, not every field is a
+/// guarantee. Up to the display to handle missing fields, and communicate that
+/// to the user.
+#[derive(Debug, Clone, PartialEq, Eq, SchemaRead, SchemaWrite)]
 pub struct Rule {
     /// Group identifier for this rule (often the Vuln_Num in DISA formats).
     pub group_id: String,
@@ -41,15 +43,15 @@ pub struct Rule {
     /// Severity level assigned to this rule.
     pub severity: String,
     /// Human-readable title summarizing the rule.
-    pub title: String,
+    pub title: Option<String>,
     /// Description of the vulnerability or risk this rule addresses.
-    pub vuln_discussion: String,
+    pub vuln_discussion: Option<String>,
     /// Manual or automated check instructions for compliance verification.
-    pub check_text: String,
+    pub check_text: Option<String>,
     /// Remediation steps to bring the system into compliance.
-    pub fix_text: String,
+    pub fix_text: Option<String>,
     /// XCCDF weight value, if provided by the source.
-    pub weight: Option<String>,
+    pub weight: String,
     /// List of CCI (Control Correlation Identifier) references.
     pub cci_refs: Option<Vec<String>>,
     /// Known false positive guidance, if any.

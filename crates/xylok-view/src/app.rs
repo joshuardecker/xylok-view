@@ -1,4 +1,4 @@
-use std::{collections::HashMap, rc::Rc, sync::Arc, time::Instant};
+use std::{collections::HashMap, fs::File, io::Read, rc::Rc, sync::Arc, time::Instant};
 
 use iced::{
     Animation, Element, Size, Subscription, Task, Theme,
@@ -9,9 +9,10 @@ use iced::{
 
 #[cfg(target_os = "linux")]
 use iced::window::settings::PlatformSpecific;
+use rfd::AsyncFileDialog;
 
 use crate::{
-    benchmark::Benchmark,
+    benchmark::{Benchmark, Rule, xylok},
     gui,
     palette::DARK_PALETTE,
     window::{WindowData, WindowType},
@@ -37,7 +38,7 @@ pub enum Message {
 
     ToggleLeftSidebar,
 
-    AddBenchmark(Benchmark),
+    AddBenchmark(Option<Benchmark>),
     OpenBenchmark {
         index: usize,
     },
@@ -53,6 +54,7 @@ pub struct App {
 
     pub benchmarks: Vec<Rc<Benchmark>>,
     pub current_benchmark: Option<Rc<Benchmark>>,
+    pub current_rule: Option<Rule>,
 
     pub show_left_sidebar: bool,
 
@@ -83,6 +85,7 @@ impl App {
                 windows: HashMap::new(),
                 benchmarks: Vec::new(),
                 current_benchmark: None,
+                current_rule: None,
                 show_left_sidebar: false,
                 animations: HashMap::new(),
             },
@@ -197,6 +200,12 @@ impl App {
             }
 
             Message::AddBenchmark(benchmark) => {
+                let Some(benchmark) = benchmark else {
+                    return Task::none();
+                };
+
+                log::info!("successfully loaded new benchmark");
+
                 self.benchmarks.push(Rc::new(benchmark));
 
                 Task::done(Message::OpenBenchmark {
@@ -209,6 +218,11 @@ impl App {
                 };
 
                 self.current_benchmark = Some(benchmark.to_owned());
+
+                if let Some((_, rule)) = benchmark.rules.first_key_value() {
+                    self.current_rule = Some(rule.to_owned());
+                }
+
                 Task::none()
             }
             Message::CloseBenchmark { index } => {
@@ -287,6 +301,34 @@ impl App {
     }
 }
 
-async fn benchmark_file_pick() -> Benchmark {
-    todo!()
+/// Open the file picker, allowing a user to select a benchmark file to load
+/// into the app. If it fails, an error is logged.
+async fn benchmark_file_pick() -> Option<Benchmark> {
+    let home_dir = dirs::home_dir()?;
+
+    let Some(file_handle) = AsyncFileDialog::new()
+        .add_filter("STIG", &["toml", "xml", "zip", "ckl", "cklb"])
+        .set_directory(home_dir)
+        .set_title("Xylok View - Select a File")
+        .pick_file()
+        .await
+    else {
+        log::info!("user closed file picking window");
+        return None;
+    };
+
+    let mut buffer = Vec::new();
+    let mut file = File::open(file_handle.path()).ok()?;
+    file.read_to_end(&mut buffer).ok()?;
+
+    let benchmark = match file_handle.path().extension().map(|os_str| os_str.to_str()) {
+        Some(Some("toml")) => xylok::load_xylok(&buffer).ok(),
+        _ => None,
+    };
+
+    if benchmark.is_none() {
+        log::error!("failed to load a new benchmark");
+    }
+
+    benchmark
 }
