@@ -1,9 +1,4 @@
-use std::{
-    collections::HashMap,
-    rc::Rc,
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, rc::Rc, sync::Arc, time::Instant};
 
 use iced::{
     Animation, Element, Size, Subscription, Task, Theme,
@@ -49,6 +44,7 @@ pub enum Message {
     CloseBenchmark {
         index: usize,
     },
+    TriggerBenchmarkFilePick,
 }
 
 #[derive(Debug, Clone)]
@@ -248,12 +244,15 @@ impl App {
 
                 Task::none()
             }
+            Message::TriggerBenchmarkFilePick => {
+                Task::perform(benchmark_file_pick(), Message::AddBenchmark)
+            }
         }
     }
 
     pub fn view(&self, window_id: window::Id) -> Element<'_, Message> {
-        let window_decorations = gui::window_decorations::window_decorations(&self, window_id);
-        let content = gui::home_screen::home_screen(&self);
+        let window_decorations = gui::window_decorations(&self, window_id);
+        let content = gui::content(&self);
 
         stack!(window_decorations, content).into()
     }
@@ -286,4 +285,8 @@ impl App {
     pub fn theme(&self, _window_id: window::Id) -> Theme {
         Theme::Custom(Arc::new(Custom::new("Custom Dark".into(), DARK_PALETTE)))
     }
+}
+
+async fn benchmark_file_pick() -> Benchmark {
+    todo!()
 }

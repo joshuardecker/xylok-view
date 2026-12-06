@@ -1,5 +1,10 @@
-pub mod home_screen;
-pub mod window_decorations;
+mod benchmark_view;
+mod content;
+mod home_screen;
+mod window_decorations;
+
+pub use content::content;
+pub use window_decorations::window_decorations;
 
 pub const SMALL_GAP: f32 = 2.0;
 pub const BIG_GAP: f32 = 8.0;
