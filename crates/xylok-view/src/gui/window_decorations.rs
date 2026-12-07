@@ -233,7 +233,7 @@ pub fn window_decorations(app: &App, window_id: window::Id) -> Element<'static, 
         space::horizontal(),
     ])
     .width(Fill)
-    .padding(VERY_BIG_GAP)
+    .padding(VERY_BIG_GAP + SMALL_GAP)
     .into();
 
     let resize_svg = if window_data.is_maximized {
