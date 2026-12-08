@@ -5,6 +5,7 @@ mod app;
 mod benchmark;
 mod gui;
 mod palette;
+mod widgets;
 mod window;
 
 fn main() -> iced::Result {
